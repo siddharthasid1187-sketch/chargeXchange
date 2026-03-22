@@ -30,7 +30,7 @@ export default function AuthPage() {
 
   const isEvUser = role === 'ev-user';
 
-  const handleSignup = () => {
+  const handleSignup = async () => {
     // Validation
     if (!signupName || !signupEmail || !signupPassword) {
       toast.error('Please fill in all required fields');
@@ -52,8 +52,8 @@ export default function AuthPage() {
       return;
     }
 
-    // Generate a simple wallet address if not provided
-    const finalWalletAddress = walletAddress || `0x${Math.random().toString(16).substr(2, 40)}`;
+    // Do not generate a fake wallet address.
+    const finalWalletAddress = walletAddress || "";
 
     // Create new user
     const newUser = {
@@ -67,27 +67,32 @@ export default function AuthPage() {
       batteryLevel: isEvUser ? 100 : undefined,
     };
 
-    addUser(newUser);
-    setUser(newUser);
-    setUserRole(role!);
+    const success = await addUser(newUser);
+    
+    if (success) {
+      setUser(newUser);
+      setUserRole(role!);
 
-    toast.success(`Welcome to ChargeXchange, ${signupName}!`);
+      toast.success(`Welcome to ChargeXchange, ${signupName}!`);
 
-    // Navigate to appropriate dashboard
-    if (isEvUser) {
-      navigate('/ev-user/home');
+      // Navigate to appropriate dashboard
+      if (isEvUser) {
+        navigate('/ev-user/home');
+      } else {
+        navigate('/owner/dashboard');
+      }
     } else {
-      navigate('/owner/dashboard');
+      toast.error('Registration failed.');
     }
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!loginEmail || !loginPassword) {
       toast.error('Please enter your email and password');
       return;
     }
 
-    const user = loginUser(loginEmail, loginPassword, role!);
+    const user = await loginUser(loginEmail, loginPassword, role!);
 
     if (user) {
       setUser(user);
@@ -104,11 +109,21 @@ export default function AuthPage() {
     }
   };
 
-  const handleWalletConnect = () => {
-    // Mock wallet connection
-    const generatedAddress = `0x${Math.random().toString(16).substr(2, 40)}`;
-    setWalletAddress(generatedAddress);
-    toast.success('Wallet connected successfully!');
+  const handleWalletConnect = async () => {
+    try {
+      if (typeof (window as any).ethereum !== 'undefined') {
+        const accounts = await (window as any).ethereum.request({ method: 'eth_requestAccounts' });
+        if (accounts.length > 0) {
+          setWalletAddress(accounts[0]);
+          toast.success('Wallet connected successfully!');
+        }
+      } else {
+        toast.error('Please install MetaMask to connect your wallet.');
+      }
+    } catch (error) {
+      console.error('Wallet connection error:', error);
+      toast.error('Failed to connect wallet');
+    }
   };
 
   return (

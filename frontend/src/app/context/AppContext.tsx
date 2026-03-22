@@ -8,8 +8,8 @@ interface AppContextType {
   userRole: UserRole | null;
   setUserRole: (role: UserRole | null) => void;
   users: User[];
-  addUser: (user: User) => void;
-  loginUser: (email: string, password: string, role: UserRole) => User | null;
+  addUser: (user: User) => Promise<boolean>;
+  loginUser: (email: string, password: string, role: UserRole) => Promise<User | null>;
   
   // Chargers
   chargers: Charger[];
@@ -105,16 +105,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
 
   // User management
-  const addUser = (newUser: User) => {
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+  const addUser = async (newUser: User): Promise<boolean> => {
+    try {
+      const response = await fetch('http://localhost:8000/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newUser)
+      });
+      
+      if (!response.ok) {
+        const errData = await response.json();
+        console.error('Registration failed:', errData.error);
+        return false;
+      }
+
+      // Keep local state fallback to sync context
+      const updatedUsers = [...users, newUser];
+      setUsers(updatedUsers);
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
   };
 
-  const loginUser = (email: string, password: string, role: UserRole): User | null => {
-    // Find user by email and role
-    const foundUser = users.find(u => u.email === email && u.role === role);
-    return foundUser || null;
+  const loginUser = async (email: string, password: string, role: UserRole): Promise<User | null> => {
+    try {
+      const response = await fetch('http://localhost:8000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, role })
+      });
+      
+      if (!response.ok) {
+        const errData = await response.json();
+        console.error('Login failed:', errData.error);
+        return null;
+      }
+      
+      const data = await response.json();
+      return data.user as User;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
   };
 
   // Charger management
